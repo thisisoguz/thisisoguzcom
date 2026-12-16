@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import ReadingsPage from "@/app/readings/page";
@@ -141,10 +141,16 @@ describe("ReadingsPage V2", () => {
       selectedNode.querySelector("circle")?.getAttribute("cx"),
     );
     const selectedLabelX = Number(selectedLabel?.getAttribute("x"));
+    const selectedLabelY = Number(selectedLabel?.getAttribute("y"));
     const selectedLabelWidth = Number(selectedLabel?.getAttribute("width"));
+    const selectedLabelHeight = Number(selectedLabel?.getAttribute("height"));
     expect(selectedLabelX + selectedLabelWidth).toBe(
       selectedCircleX - 48,
     );
+    expect(selectedLabelX).toBeGreaterThanOrEqual(0);
+    expect(selectedLabelY).toBeGreaterThanOrEqual(0);
+    expect(selectedLabelX + selectedLabelWidth).toBeLessThanOrEqual(1400);
+    expect(selectedLabelY + selectedLabelHeight).toBeLessThanOrEqual(1300);
     const panel = screen.getByLabelText("Reading details");
     expect(
       within(panel).getByRole("heading", { level: 2, name: "The Vegetarian" }),
@@ -272,23 +278,49 @@ describe("ReadingsPage V2", () => {
     ).toBeInTheDocument();
   });
 
-  it("restores the full graph and source nodes with Reset view", async () => {
+  it("fits the graph responsively without viewport controls or gesture capture", async () => {
     const user = userEvent.setup();
-    render(<ReadingsPage />);
+    const { container } = render(<ReadingsPage />);
+    expect(
+      screen.queryByRole("button", { name: /zoom in|zoom out|reset view/i }),
+    ).not.toBeInTheDocument();
+
+    const graph = screen.getByRole("group", {
+      name: "Readings and sources graph",
+    });
+    expect(graph).toHaveAttribute("viewBox", "0 0 1400 1300");
+    expect(graph).toHaveAttribute("preserveAspectRatio", "xMidYMid meet");
+    expect(graph.querySelector("[transform]")).not.toBeInTheDocument();
+    expect(
+      fireEvent.wheel(graph, { deltaY: 120, cancelable: true }),
+    ).toBe(true);
+
+    const readingNode = screen.getByRole("button", {
+      name: "Reading: The Vegetarian by Han Kang",
+    });
+    const circle = readingNode.querySelector("circle");
+    const originalX = circle?.getAttribute("cx");
+    const originalY = circle?.getAttribute("cy");
+    fireEvent.pointerDown(readingNode, {
+      pointerId: 1,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(graph, {
+      pointerId: 1,
+      clientX: 240,
+      clientY: 240,
+    });
+    fireEvent.pointerUp(graph, { pointerId: 1 });
+    expect(circle).toHaveAttribute("cx", originalX);
+    expect(circle).toHaveAttribute("cy", originalY);
+    expect(container.querySelector("svg g[transform]")).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("checkbox", { name: "Show sources" }));
     expect(
       screen.queryByRole("button", { name: "Source: Literary Lab Book Club" }),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Death / mortality" }));
     expect(screen.getByText("Showing 5 of 37 readings")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Reset view" }));
-    expect(screen.getByText("Showing 37 of 37 readings")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Source: Literary Lab Book Club" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("checkbox", { name: "Show sources" }),
-    ).toBeChecked();
   });
 });

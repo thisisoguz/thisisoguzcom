@@ -146,19 +146,11 @@
   position: relative;
   box-shadow: none;
 }
-.graphToolbar {
-  min-height: 40px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
 .graphCount {
-  margin: 0 0 8px;
+  margin: 10px 0 8px;
   color: var(--reading-muted);
   font-size: 12px;
 }
-.resetButton,
 .closeButton {
   border: 1px solid var(--reading-border);
   border-radius: 9px;
@@ -166,15 +158,6 @@
   color: var(--reading-muted);
   cursor: pointer;
 }
-.resetButton {
-  height: 38px;
-  min-height: 38px;
-  padding: 0 12px;
-  border-radius: 12px;
-  font: inherit;
-  font-size: 12px;
-}
-.resetButton:hover,
 .closeButton:hover {
   border-color: var(--reading-border-node);
   color: var(--reading-text);
@@ -232,11 +215,6 @@
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
-  touch-action: none;
-  cursor: grab;
-}
-.graphSvg:active {
-  cursor: grabbing;
 }
 .edge {
   stroke: var(--edge);
@@ -307,10 +285,6 @@
 }
 .nodeDimmed {
   opacity: 0.45;
-}
-.readingNode:active,
-.sourceNode:active {
-  cursor: grabbing;
 }
 .sourceNode circle {
   fill: var(--source-fill);
@@ -631,9 +605,6 @@
   }
   .graphHeading {
     padding: 0 3px;
-  }
-  .graphToolbar {
-    align-items: flex-start;
   }
   .legend {
     gap: 7px 10px;

@@ -1,10 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import type {
-  PointerEvent as ReactPointerEvent,
-  WheelEvent as ReactWheelEvent,
-} from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   readingEdges,
   readingSources,
@@ -27,9 +23,6 @@ import { ReadingsFilters } from "./ReadingsFilters";
 import { ReadingsLegend } from "./ReadingsLegend";
 import { ReadingsPanel } from "./ReadingsPanel";
 import styles from "./readings.module.css";
-
-type GraphPoint = { x: number; y: number };
-type GraphView = { x: number; y: number; scale: number };
 
 function wrapLabel(value: string, maxLength = 22): string[] {
   const lines: string[] = [];
@@ -58,39 +51,15 @@ function clampLabel(value: string, maxLength = 26): string {
     : value;
 }
 
-type PointerGesture =
-  | {
-      type: "node";
-      id: string;
-      pointerId: number;
-      startX: number;
-      startY: number;
-      origin: GraphPoint;
-      moved: boolean;
-    }
-  | {
-      type: "pan";
-      pointerId: number;
-      startClientX: number;
-      startClientY: number;
-      origin: GraphView;
-    };
-
 export function ReadingsGraph() {
   const [filter, setFilter] = useState<ReadingGraphFilter>(
     emptyReadingGraphFilter,
   );
   const [showSourceNodes, setShowSourceNodes] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draggedPositions, setDraggedPositions] = useState<
-    Record<string, GraphPoint>
-  >({});
-  const [view, setView] = useState<GraphView>({ x: 0, y: 0, scale: 1 });
   const [hoveredEdge, setHoveredEdge] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [isNarrowGraph, setIsNarrowGraph] = useState(false);
-  const gesture = useRef<PointerGesture | null>(null);
-  const skipClick = useRef(false);
   const graphNodes = useMemo(
     () => buildReadingGraphNodes(readings, readingSources, readingEdges),
     [],
@@ -141,18 +110,10 @@ export function ReadingsGraph() {
     ? visibleNodes.find(({ id }) => id === selectedId)
     : undefined;
   const selectedDetail = selectedNode?.reading ?? selectedNode?.source ?? null;
-  const positionedNodes = useMemo(
-    () =>
-      visibleNodes.map((node) => ({
-        ...node,
-        ...(draggedPositions[node.id] ?? {}),
-      })),
-    [visibleNodes, draggedPositions],
-  );
   const coordinateWidth = isNarrowGraph ? 870 : READING_GRAPH_WIDTH;
   const renderedNodes = useMemo(() => {
     const horizontalScale = isNarrowGraph ? 0.62 : 1;
-    return positionedNodes
+    return visibleNodes
       .map((node) => ({ ...node, x: node.x * horizontalScale }))
       .slice()
       .sort(
@@ -160,7 +121,7 @@ export function ReadingsGraph() {
           Number(left.reading?.importance === 3) -
           Number(right.reading?.importance === 3),
       );
-  }, [positionedNodes, isNarrowGraph]);
+  }, [visibleNodes, isNarrowGraph]);
   const relatedNodeIds = useMemo(() => {
     const related = new Set<string>();
     if (!selectedId) return related;
@@ -189,105 +150,6 @@ export function ReadingsGraph() {
       ),
     [renderedNodes, priorityLabelIds, coordinateWidth],
   );
-  const pointFromClient = (
-    svg: SVGSVGElement,
-    clientX: number,
-    clientY: number,
-  ) => {
-    const bounds = svg.getBoundingClientRect();
-    const localX = ((clientX - bounds.left) / bounds.width) * coordinateWidth;
-    const localY =
-      ((clientY - bounds.top) / bounds.height) * READING_GRAPH_HEIGHT;
-    return {
-      x: (localX - view.x) / view.scale,
-      y: (localY - view.y) / view.scale,
-    };
-  };
-
-  const startNodeDrag = (event: ReactPointerEvent<SVGGElement>, id: string) => {
-    event.stopPropagation();
-    const svg = event.currentTarget.ownerSVGElement;
-    if (!svg) return;
-    const node = renderedNodes.find((item) => item.id === id);
-    if (!node) return;
-    const point = pointFromClient(svg, event.clientX, event.clientY);
-    gesture.current = {
-      type: "node",
-      id,
-      pointerId: event.pointerId,
-      startX: point.x,
-      startY: point.y,
-      origin: { x: node.x, y: node.y },
-      moved: false,
-    };
-    skipClick.current = false;
-  };
-
-  const startPan = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (event.target !== event.currentTarget) return;
-    gesture.current = {
-      type: "pan",
-      pointerId: event.pointerId,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      origin: view,
-    };
-  };
-
-  const moveGraphPointer = (event: ReactPointerEvent<SVGSVGElement>) => {
-    const active = gesture.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    if (active.type === "node") {
-      const point = pointFromClient(
-        event.currentTarget,
-        event.clientX,
-        event.clientY,
-      );
-      if (Math.hypot(point.x - active.startX, point.y - active.startY) > 2) {
-        active.moved = true;
-        skipClick.current = true;
-      }
-      setDraggedPositions((previous) => ({
-        ...previous,
-        [active.id]: {
-          x:
-            (active.origin.x + point.x - active.startX) /
-            (isNarrowGraph ? 0.62 : 1),
-          y: active.origin.y + point.y - active.startY,
-        },
-      }));
-    } else {
-      const bounds = event.currentTarget.getBoundingClientRect();
-      setView({
-        ...active.origin,
-        x:
-          active.origin.x +
-          ((event.clientX - active.startClientX) / bounds.width) *
-            coordinateWidth,
-        y:
-          active.origin.y +
-          ((event.clientY - active.startClientY) / bounds.height) *
-            READING_GRAPH_HEIGHT,
-      });
-    }
-  };
-
-  const endGraphPointer = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (gesture.current?.pointerId !== event.pointerId) return;
-    gesture.current = null;
-  };
-
-  const zoomGraph = (event: ReactWheelEvent<SVGSVGElement>) => {
-    event.preventDefault();
-    setView((previous) => ({
-      ...previous,
-      scale: Math.max(
-        0.72,
-        Math.min(1.75, previous.scale * (event.deltaY < 0 ? 1.08 : 0.92)),
-      ),
-    }));
-  };
-
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const media = window.matchMedia("(max-width: 600px)");
@@ -310,16 +172,6 @@ export function ReadingsGraph() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [selectedId]);
 
-  const resetGraph = () => {
-    setFilter(emptyReadingGraphFilter);
-    setShowSourceNodes(true);
-    setSelectedId(null);
-    setDraggedPositions({});
-    setView({ x: 0, y: 0, scale: 1 });
-    setHoveredEdge(null);
-    setHoveredNodeId(null);
-  };
-
   return (
     <div className={styles.readingsExperience}>
       <ReadingsFilters
@@ -334,16 +186,7 @@ export function ReadingsGraph() {
           className={`${styles.graphCard} card`}
           aria-label="Reading relationship graph"
         >
-          <div className={styles.graphToolbar}>
-            <ReadingsLegend />
-            <button
-              type="button"
-              className={styles.resetButton}
-              onClick={resetGraph}
-            >
-              Reset view
-            </button>
-          </div>
+          <ReadingsLegend />
           <p className={styles.graphCount}>
             Reading map · {filteredReadings.length} readings
           </p>
@@ -352,21 +195,14 @@ export function ReadingsGraph() {
               <svg
                 className={styles.graphSvg}
                 viewBox={`0 0 ${coordinateWidth} ${READING_GRAPH_HEIGHT}`}
+                preserveAspectRatio="xMidYMid meet"
                 role="group"
                 aria-label="Readings and sources graph"
-                onPointerDown={startPan}
-                onPointerMove={moveGraphPointer}
-                onPointerUp={endGraphPointer}
-                onPointerCancel={endGraphPointer}
-                onWheel={zoomGraph}
                 onClick={(event) => {
                   if (event.target === event.currentTarget) setSelectedId(null);
                 }}
               >
-                <g
-                  transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}
-                >
-                  <g aria-hidden="true">
+                <g aria-hidden="true">
                     {visibleEdges.map((edge, index) => {
                       const from = renderedNodes.find(
                         ({ id }) => id === edge.source,
@@ -426,8 +262,8 @@ export function ReadingsGraph() {
                         </g>
                       );
                     })}
-                  </g>
-                  {renderedNodes.map((node, index) => {
+                </g>
+                {renderedNodes.map((node, index) => {
                     const isSelected = selectedId === node.id;
                     const related = relatedNodeIds.has(node.id);
                     if (node.kind === "source") {
@@ -447,20 +283,11 @@ export function ReadingsGraph() {
                           style={{
                             animationDelay: `${Math.min(index * 24, 350)}ms`,
                           }}
-                          onPointerDown={(event) =>
-                            startNodeDrag(event, node.id)
-                          }
                           onPointerEnter={() => setHoveredNodeId(node.id)}
                           onPointerLeave={() => setHoveredNodeId(null)}
                           onFocus={() => setHoveredNodeId(node.id)}
                           onBlur={() => setHoveredNodeId(null)}
-                          onClick={() => {
-                            if (skipClick.current) {
-                              skipClick.current = false;
-                              return;
-                            }
-                            setSelectedId(node.id);
-                          }}
+                          onClick={() => setSelectedId(node.id)}
                           onKeyDown={(event) => {
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
@@ -517,18 +344,11 @@ export function ReadingsGraph() {
                         style={{
                           animationDelay: `${Math.min(index * 24, 350)}ms`,
                         }}
-                        onPointerDown={(event) => startNodeDrag(event, node.id)}
                         onPointerEnter={() => setHoveredNodeId(node.id)}
                         onPointerLeave={() => setHoveredNodeId(null)}
                         onFocus={() => setHoveredNodeId(node.id)}
                         onBlur={() => setHoveredNodeId(null)}
-                        onClick={() => {
-                          if (skipClick.current) {
-                            skipClick.current = false;
-                            return;
-                          }
-                          setSelectedId(node.id);
-                        }}
+                        onClick={() => setSelectedId(node.id)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
@@ -592,8 +412,7 @@ export function ReadingsGraph() {
                         ) : null}
                       </g>
                     );
-                  })}
-                </g>
+                })}
               </svg>
             ) : (
               <p className={styles.noResults}>
