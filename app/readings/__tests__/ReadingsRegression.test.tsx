@@ -57,12 +57,12 @@ describe("Readings V2 regression guardrails", () => {
     );
   });
 
-  it("preserves the Photos page grid and twelve photo actions", () => {
+  it("preserves the Photos page grid and photo actions", () => {
     render(<PhotosPage />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Photos" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(12);
+    expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(15);
   });
 
   it("preserves the Experience certification section", () => {

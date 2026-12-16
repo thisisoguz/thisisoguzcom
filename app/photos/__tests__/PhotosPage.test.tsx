@@ -9,7 +9,7 @@ describe("PhotosPage", () => {
     render(<PhotosPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Photos" })).toBeInTheDocument();
-    expect(photos).toHaveLength(12);
+    expect(photos).toHaveLength(15);
     expect(photos.map(({ slug }) => slug)).toEqual([
       "bilbao-01",
       "bilbao-02",
@@ -23,6 +23,9 @@ describe("PhotosPage", () => {
       "stockholm-04",
       "stockholm-05",
       "stockholm-06",
+      "berlin-01",
+      "berlin-02",
+      "berlin-03",
     ]);
     for (const photo of photos) {
       expect(screen.getByRole("button", { name: `Open ${photo.title}` })).toBeInTheDocument();
@@ -35,6 +38,8 @@ describe("PhotosPage", () => {
     expect(screen.getAllByText("September, 2026")).toHaveLength(6);
     expect(screen.getAllByText("Bilbao, Spain")).toHaveLength(3);
     expect(screen.getAllByText("February, 2026")).toHaveLength(3);
+    expect(screen.getAllByText("Berlin, Germany")).toHaveLength(3);
+    expect(screen.getAllByText("November 2026")).toHaveLength(3);
   });
 
   it("opens, navigates and closes the lightbox with the keyboard", async () => {
@@ -68,7 +73,7 @@ describe("PhotosPage", () => {
     await user.click(screen.getByRole("button", { name: "Open Bilbao 01" }));
     await screen.findByRole("dialog");
     await user.click(screen.getByRole("button", { name: "Previous photo" }));
-    expect(screen.getByRole("heading", { name: "Stockholm VI" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Berlin III" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Next photo" }));
     expect(screen.getByRole("heading", { name: "Bilbao 01" })).toBeInTheDocument();
@@ -83,6 +88,19 @@ describe("PhotosPage", () => {
       expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
       expect(screen.getAllByText("Bilbao, Spain")).toHaveLength(4);
       expect(screen.getAllByText("February, 2026")).toHaveLength(4);
+      await user.click(screen.getByRole("button", { name: "Close photo" }));
+    }
+  });
+
+  it("opens every Berlin photo in the existing lightbox", async () => {
+    const user = userEvent.setup();
+    render(<PhotosPage />);
+
+    for (const title of ["Berlin I", "Berlin II", "Berlin III"]) {
+      await user.click(screen.getByRole("button", { name: `Open ${title}` }));
+      expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+      expect(screen.getAllByText("Berlin, Germany")).toHaveLength(4);
+      expect(screen.getAllByText("November 2026")).toHaveLength(4);
       await user.click(screen.getByRole("button", { name: "Close photo" }));
     }
   });
