@@ -518,7 +518,7 @@ function settleReadingGraph(
   const unassigned = independentReadings.filter(
     (node) => !assignedIndependentIds.has(node.id),
   );
-  assignArc(unassigned, 178, 188);
+  assignArc(unassigned, -90, 90);
 
   const readingCollisionDistance = (node: ReadingGraphNode) =>
     Math.min(

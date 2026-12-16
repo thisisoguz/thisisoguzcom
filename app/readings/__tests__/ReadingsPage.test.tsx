@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import ReadingsPage from "@/app/readings/page";
+import { readings } from "@/content/readings";
 
 describe("ReadingsPage V2", () => {
   it("renders the title and requested introduction", () => {
@@ -16,12 +17,18 @@ describe("ReadingsPage V2", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows 34 readings in the graph count, excluding sources and threads", () => {
+  it("shows the dynamic reading count, excluding sources and threads", () => {
+    const expectedCount = readings.length;
     render(<ReadingsPage />);
-    expect(screen.getByText("Reading map · 34 readings")).toBeInTheDocument();
-    expect(screen.getByText("Showing 34 of 34 readings")).toBeInTheDocument();
+    expect(expectedCount).toBe(37);
+    expect(
+      screen.getByText(`Reading map · ${expectedCount} readings`),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`Showing ${expectedCount} of ${expectedCount} readings`),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Reading:/ })).toHaveLength(
-      34,
+      expectedCount,
     );
     expect(screen.getAllByRole("button", { name: /^Source:/ })).toHaveLength(2);
     expect(
@@ -152,6 +159,55 @@ describe("ReadingsPage V2", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("shows the three new completed books in search and the detail panel", async () => {
+    const user = userEvent.setup();
+    render(<ReadingsPage />);
+    const search = screen.getByRole("searchbox", { name: "Search readings" });
+    const addedReadings = [
+      {
+        title: "Small Things Like These",
+        localizedTitle: "Böyle Küçük Şeyler",
+        author: "Claire Keegan",
+        date: "December 13, 2026",
+      },
+      {
+        title: "Herkes Kendi Hayatının Kahramanı",
+        localizedTitle: "Herkes Kendi Hayatının Kahramanı",
+        author: "Gülcan Özer",
+        date: "December 11, 2026",
+      },
+      {
+        title: "Man's Search for Meaning",
+        localizedTitle: "İnsanın Anlam Arayışı",
+        author: "Viktor E. Frankl",
+        date: "November 26, 2026",
+      },
+    ];
+
+    for (const reading of addedReadings) {
+      await user.clear(search);
+      await user.type(search, reading.title);
+      const node = screen.getByRole("button", {
+        name: `Reading: ${reading.title} by ${reading.author}`,
+      });
+      expect(node).toBeInTheDocument();
+
+      await user.click(node);
+      const panel = screen.getByLabelText("Reading details");
+      expect(
+        within(panel).getByRole("heading", {
+          level: 2,
+          name: reading.title,
+        }),
+      ).toBeInTheDocument();
+      expect(within(panel).getAllByText(reading.localizedTitle).length)
+        .toBeGreaterThan(0);
+      expect(within(panel).getByText(reading.author)).toBeInTheDocument();
+      expect(within(panel).getByText(reading.date)).toBeInTheDocument();
+      expect(within(panel).getByText("read")).toBeInTheDocument();
+    }
+  });
+
   it("opens a source detail panel and lists its connected readings", async () => {
     const user = userEvent.setup();
     render(<ReadingsPage />);
@@ -168,10 +224,10 @@ describe("ReadingsPage V2", () => {
     expect(within(panel).getByText("Connected readings")).toBeInTheDocument();
     expect(within(panel).getByText("The Vegetarian")).toBeInTheDocument();
     expect(within(panel).getByText("A Room of One's Own")).toBeInTheDocument();
+    expect(within(panel).getByText("The Dark Daughter")).toBeInTheDocument();
     expect(within(panel).getByText("Women Without Men")).toBeInTheDocument();
-    expect(within(panel).getByText("Büyü")).toBeInTheDocument();
     expect(within(panel).getByText("Tante Rosa")).toBeInTheDocument();
-    expect(within(panel).getByText("Woman at Point Zero")).toBeInTheDocument();
+    expect(within(panel).getByText("Small Things Like These")).toBeInTheDocument();
     expect(within(panel).getAllByRole("listitem")).toHaveLength(6);
   });
 
@@ -224,10 +280,10 @@ describe("ReadingsPage V2", () => {
       screen.queryByRole("button", { name: "Source: Literary Lab Book Club" }),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Death / mortality" }));
-    expect(screen.getByText("Showing 5 of 34 readings")).toBeInTheDocument();
+    expect(screen.getByText("Showing 5 of 37 readings")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reset view" }));
-    expect(screen.getByText("Showing 34 of 34 readings")).toBeInTheDocument();
+    expect(screen.getByText("Showing 37 of 37 readings")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Source: Literary Lab Book Club" }),
     ).toBeInTheDocument();

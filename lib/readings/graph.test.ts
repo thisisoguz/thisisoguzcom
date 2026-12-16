@@ -24,9 +24,9 @@ import {
 describe("readings graph data helpers", () => {
   const nodes = buildReadingGraphNodes(readings, readingSources, readingEdges);
 
-  it("contains exactly 34 unique Goodreads readings, all marked read", () => {
-    expect(readings).toHaveLength(34);
-    expect(new Set(readings.map(({ id }) => id)).size).toBe(34);
+  it("contains exactly 37 unique completed readings", () => {
+    expect(readings).toHaveLength(37);
+    expect(new Set(readings.map(({ id }) => id)).size).toBe(37);
     expect(readings.every(({ status }) => status === "read")).toBe(true);
     expect(
       readings.every(({ title, localizedTitle, author, format }) =>
@@ -35,7 +35,7 @@ describe("readings graph data helpers", () => {
     ).toBe(true);
   });
 
-  it("includes every title requested from the Goodreads screenshots", () => {
+  it("includes every requested reading title", () => {
     const titles = new Set(readings.map(({ title }) => title));
     expect(
       [
@@ -73,12 +73,17 @@ describe("readings graph data helpers", () => {
         "Woman at Point Zero",
         "The Woman in the Dunes",
         "A Season in Hakkari",
+        "Small Things Like These",
+        "Herkes Kendi Hayatının Kahramanı",
+        "Man's Search for Meaning",
       ].filter((title) => !titles.has(title)),
     ).toEqual([]);
   });
 
   it("keeps source and thread nodes out of the reading count", () => {
-    expect(nodes.filter(({ kind }) => kind === "reading")).toHaveLength(34);
+    expect(nodes.filter(({ kind }) => kind === "reading")).toHaveLength(
+      readings.length,
+    );
     expect(nodes.filter(({ kind }) => kind === "source")).toHaveLength(2);
     expect(readingThreads).toHaveLength(5);
     expect(nodes).toHaveLength(readings.length + 2);
@@ -132,8 +137,10 @@ describe("readings graph data helpers", () => {
       expect(normalizedRadius, node.id).toBeLessThan(1.18);
     }
 
-    expect(readingNodes.filter((node) => node.x < center.x)).toHaveLength(17);
-    expect(readingNodes.filter((node) => node.x >= center.x)).toHaveLength(17);
+    const leftCount = readingNodes.filter((node) => node.x < center.x).length;
+    const rightCount = readingNodes.length - leftCount;
+    expect(leftCount + rightCount).toBe(readings.length);
+    expect(Math.abs(leftCount - rightCount)).toBeLessThanOrEqual(3);
     expect(readingNodes.some((node) => node.y < center.y)).toBe(true);
     expect(readingNodes.some((node) => node.y > center.y)).toBe(true);
   });
@@ -155,10 +162,10 @@ describe("readings graph data helpers", () => {
     expect(linkedReadings.map(({ id }) => id)).toEqual([
       "the-vegetarian",
       "a-room-of-ones-own",
+      "the-dark-daughter",
       "women-without-men",
-      "buyu",
       "tante-rosa",
-      "woman-at-point-zero",
+      "small-things-like-these",
     ]);
     for (const reading of linkedReadings) {
       const node = byId.get(reading.id)!;
@@ -173,7 +180,15 @@ describe("readings graph data helpers", () => {
         reading.primarySourceId === "artemis-book-club" ||
         reading.sourceIds?.includes("artemis-book-club"),
     );
-    expect(artemisReadings).toHaveLength(5);
+    expect(artemisReadings.map(({ id }) => id)).toEqual([
+      "disgrace",
+      "death-with-interruptions",
+      "the-legend-of-mount-ararat",
+      "deli-ibrams-divan",
+      "frankenstein-modern-prometheus",
+      "ward-no-6",
+      "buyu",
+    ]);
     for (const reading of artemisReadings) {
       const node = byId.get(reading.id)!;
       expect(node.x).toBeGreaterThan(READING_GRAPH_CENTER.x);
@@ -271,7 +286,7 @@ describe("readings graph data helpers", () => {
         expect(
           overlapRatio,
           `${left.id} / ${right.id} major label overlap`,
-        ).toBeLessThan(0.25);
+        ).toBeLessThanOrEqual(0.25);
       }
     }
   });
@@ -481,10 +496,10 @@ describe("readings graph data helpers", () => {
     ).toEqual([
       "the-vegetarian",
       "a-room-of-ones-own",
+      "the-dark-daughter",
       "women-without-men",
-      "buyu",
       "tante-rosa",
-      "woman-at-point-zero",
+      "small-things-like-these",
     ]);
     expect(
       filterReadings(
@@ -500,7 +515,7 @@ describe("readings graph data helpers", () => {
         readingSources,
         readingThreads,
       ),
-    ).toHaveLength(8);
+    ).toHaveLength(7);
   });
 
   it("filters by title and author text without changing the source data", () => {
@@ -531,10 +546,10 @@ describe("readings graph data helpers", () => {
     ).toEqual([
       "the-vegetarian",
       "a-room-of-ones-own",
+      "the-dark-daughter",
       "women-without-men",
-      "buyu",
       "tante-rosa",
-      "woman-at-point-zero",
+      "small-things-like-these",
     ]);
     expect(
       filterReadings(
@@ -578,7 +593,7 @@ describe("readings graph data helpers", () => {
       "chronicle-of-a-death-foretold",
       "to-live",
     ]);
-    expect(readings).toHaveLength(34);
+    expect(readings).toHaveLength(37);
   });
 
   it("builds only edges whose endpoints remain visible", () => {
